@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>My Health Vitals</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9;
+    --surface: #ffffff;
+    --text: #191919;
+    --text-2: #666666;
+    --grid: #e7e7e7;
+    --axis: #c2c2c2;
+    --border: rgba(11, 11, 11, 0.10);
+    --series: #257de0;
+    --band: #eeeeee;
+    --good: #0aac23;
+    --good-text: #006c10;
+    --critical: #dc3c3d;
+    --accent-wash: rgba(37, 125, 224, 0.08);
+    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b;
+      --surface: #191919;
+      --text: #efefef;
+      --text-2: #9c9c9c;
+      --grid: #303030;
+      --axis: #474747;
+      --border: rgba(255, 255, 255, 0.10);
+      --series: #338ced;
+      --band: #262626;
+      --good-text: #53c556;
+      --accent-wash: rgba(51, 140, 237, 0.12);
+      --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface: #191919;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series: #338ced;
+    --band: #262626;
+    --good-text: #53c556;
+    --accent-wash: rgba(51, 140, 237, 0.12);
+    --shadow: none;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--page);
+    color: var(--text);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 48px; }
+
+  header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 0; }
+  .sub { color: var(--text-2); font-size: 14px; margin: 0; }
+  .actions { display: flex; gap: 8px; }
+
+  button, select, input[type="search"] {
+    font: inherit; color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 12px;
+  }
+  button { cursor: pointer; }
+  button:hover { background: var(--accent-wash); }
+  :focus-visible { outline: 2px solid var(--series); outline-offset: 2px; }
+
+  /* Filters: one row above the charts */
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 16px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border-radius: 999px; padding: 5px 12px; font-size: 14px; }
+  .chip[aria-pressed="true"] { background: var(--text); color: var(--surface); border-color: var(--text); }
+  .filters .spacer { flex: 1; }
+  .filters label.check { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--text-2); cursor: pointer; }
+  input[type="search"] { min-width: 180px; }
+
+  .summary { display: flex; flex-wrap: wrap; gap: 8px 24px; color: var(--text-2); font-size: 14px; margin: 0 0 14px; }
+  .summary b { color: var(--text); font-weight: 600; }
+
+  /* Tiles */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  .tile {
+    text-align: left; display: flex; flex-direction: column; gap: 2px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 14px 10px; box-shadow: var(--shadow);
+  }
+  .tile:hover { background: var(--surface); border-color: var(--axis); }
+  .tile[aria-pressed="true"] { border-color: var(--series); box-shadow: 0 0 0 1px var(--series); }
+  .tile-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 4px 8px; }
+  .nw { white-space: nowrap; }
+  .tile-name { font-weight: 600; font-size: 15px; }
+  .tile-cat { font-size: 12px; color: var(--text-2); }
+  .tile-val { font-size: 26px; font-weight: 600; margin-top: 6px; letter-spacing: -0.01em; }
+  .tile-val .unit { font-size: 14px; font-weight: 400; color: var(--text-2); margin-left: 2px; }
+  .tile-meta { font-size: 12.5px; color: var(--text-2); }
+  .spark { display: block; width: 100%; height: 40px; margin-top: 8px; }
+
+  .badge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12.5px; font-weight: 500; padding: 2px 8px; border-radius: 999px; background: var(--page); border: 1px solid var(--border); }
+  .badge .ic { font-size: 10px; line-height: 1; }
+  .badge.normal .ic { color: var(--good); }
+  .badge.high .ic, .badge.low .ic { color: var(--critical); }
+  .badge.high, .badge.low { border-color: color-mix(in srgb, var(--critical) 45%, transparent); }
+  .badge.none .ic, .badge.na .ic { color: var(--text-2); }
+  .delta { font-size: 12.5px; color: var(--text-2); }
+
+  /* Detail card */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px 18px 12px; margin-top: 20px; box-shadow: var(--shadow); }
+  .card-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: baseline; margin-bottom: 8px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--text-2); margin: 4px 0 2px; }
+  .key span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw-line { width: 16px; height: 2px; background: var(--series); border-radius: 2px; }
+  .sw-band { width: 16px; height: 10px; background: var(--band); border: 1px solid var(--grid); border-radius: 2px; }
+  .sw-dot { width: 9px; height: 9px; background: var(--critical); border-radius: 50%; }
+  .chart { position: relative; width: 100%; }
+  .chart svg { display: block; width: 100%; touch-action: pan-y; }
+  .chart svg text { font: 12px system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--text-2); font-variant-numeric: tabular-nums; }
+  .chart svg text.endlabel { fill: var(--text); font-weight: 600; }
+  .tip {
+    position: absolute; pointer-events: none; z-index: 2;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.35;
+    box-shadow: 0 4px 16px rgba(0,0,0,.12); min-width: 140px; display: none;
+  }
+  .tip .t-date { color: var(--text-2); font-size: 12px; }
+  .tip .t-val { font-weight: 600; font-size: 15px; margin: 2px 0 4px; }
+  .tip .t-note { color: var(--text-2); font-size: 12px; margin-top: 4px; max-width: 220px; }
+
+  /* Table */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td.notes { white-space: normal; min-width: 160px; color: var(--text-2); }
+  th { font-weight: 600; color: var(--text-2); font-size: 13px; }
+  th button { all: unset; cursor: pointer; }
+  th button:focus-visible { outline: 2px solid var(--series); }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  th.num { text-align: right; }
+  tr.out td.num { font-weight: 600; }
+  tbody tr:hover { background: var(--accent-wash); }
+
+  .msg { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; margin: 0 0 16px; }
+  .msg code { background: var(--page); padding: 1px 5px; border-radius: 4px; }
+  .empty { color: var(--text-2); padding: 24px 4px; }
+  footer { color: var(--text-2); font-size: 12.5px; margin-top: 28px; }
+  .drop-hint { position: fixed; inset: 0; background: var(--accent-wash); border: 3px dashed var(--series); display: none; align-items: center; justify-content: center; font-size: 20px; z-index: 10; }
+  body.dragging .drop-hint { display: flex; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  @media (max-width: 600px) {
+    .wrap { padding: 18px 12px 40px; }
+    h1 { font-size: 22px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+    .tile-val { font-size: 22px; }
+    .filters .spacer { display: none; }
+    input[type="search"] { flex: 1 1 100%; min-width: 0; }
+  }
+  @media print {
+    .actions, .filters, .drop-hint { display: none !important; }
+    body { background: #fff; }
+    .card, .tile { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">My Health Vitals</h1>
+      <p class="sub" id="subtitle">Loading…</p>
+    </div>
+    <div class="actions">
+      <button id="openBtn" type="button" title="Open a CSV from this device (stays in your browser)">Open CSV…</button>
+      <input id="fileInput" type="file" accept=".csv,text/csv" hidden>
+      <button id="themeBtn" type="button" aria-label="Toggle dark mode">◐ Theme</button>
+    </div>
+  </header>
+
+  <div id="msg" class="msg" hidden></div>
+
+  <div class="filters" id="filters" hidden>
+    <div class="chips" id="chips" role="group" aria-label="Category"></div>
+    <div class="spacer"></div>
+    <select id="range" aria-label="Time range">
+      <option value="all">All time</option>
+      <option value="24">Last 2 years</option>
+      <option value="12">Last 12 months</option>
+      <option value="6">Last 6 months</option>
+    </select>
+    <label class="check"><input type="checkbox" id="outOnly"> Out of range only</label>
+    <input type="search" id="search" placeholder="Search tests…" aria-label="Search tests">
+  </div>
+
+  <p class="summary" id="summary"></p>
+  <section class="grid" id="tiles" aria-label="Latest result per test"></section>
+
+  <section class="card" id="detail" hidden>
+    <div class="card-head">
+      <div>
+        <h2 id="dTitle"></h2>
+        <p class="sub" id="dMeta"></p>
+      </div>
+      <div class="key" aria-hidden="true">
+        <span><i class="sw-line"></i>Result</span>
+        <span><i class="sw-band"></i>Reference range</span>
+        <span><i class="sw-dot"></i>Out of range</span>
+      </div>
+    </div>
+    <div class="chart" id="chart" tabindex="0" aria-label="Chart. Use left and right arrow keys to step through readings.">
+      <div class="tip" id="tip"></div>
+    </div>
+  </section>
+
+  <section class="card" id="tableCard" hidden>
+    <div class="card-head">
+      <div><h2>Readings</h2><span class="sub" id="tableCount"></span></div>
+      <div class="chips" role="group" aria-label="Table shows">
+        <button type="button" class="chip" id="tblOne" aria-pressed="true">Selected test</button>
+        <button type="button" class="chip" id="tblAll" aria-pressed="false">All tests</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr id="thead"></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    For personal tracking only — not medical advice. Reference ranges differ between labs; use the range printed on your report.
+  </footer>
+</div>
+<div class="drop-hint">Drop a CSV file to view it</div>
+
+<script>
+/* ============ Settings you can change ============ */
+const CONFIG = {
+  csvUrl: 'vitals.csv',          // CSV file next to this page
+  title: 'My Health Vitals',     // page heading
+  slashDateOrder: 'DMY'          // how to read 05/03/2026: 'DMY' (5 Mar) or 'MDY' (May 3)
+};
+/* ================================================= */
+
+const $ = s => document.querySelector(s);
+const DAY = 864e5;
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const STATUS = {
+  normal: { ic: '✓', label: 'Normal' },
+  high:   { ic: '▲', label: 'High' },
+  low:    { ic: '▼', label: 'Low' },
+  none:   { ic: '•', label: 'No range' },
+  na:     { ic: '•', label: 'Result' }
+};
+
+let ALL = [];
+let ORDER = [];   // test names in CSV order
+const state = { category: 'All', range: 'all', search: '', outOnly: false, selected: null, sortKey: 'date', sortDir: -1, hover: null, tableAll: false };
+
+/* ---------- helpers ---------- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmtDate = d => `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+const decimals = s => { const m = String(s).match(/\.(\d+)/); return m ? m[1].length : 0; };
+const fmtNum = (n, dp) => Number(n).toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+function refText(r) {
+  if (r.lo != null && r.hi != null) return `${r.loRaw}–${r.hiRaw}`;
+  if (r.hi != null) return `< ${r.hiRaw}`;
+  if (r.lo != null) return `> ${r.loRaw}`;
+  return '';
+}
+function badge(st) {
+  const s = STATUS[st];
+  return `<span class="badge ${st}"><span class="ic" aria-hidden="true">${s.ic}</span>${s.label}</span>`;
+}
+
+/* ---------- CSV ---------- */
+function parseCSV(text) {
+  text = text.replace(/^﻿/, '');
+  const rows = []; let row = [], field = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+      else field += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(field); field = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(field); rows.push(row); row = []; field = '';
+    } else field += c;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+
+const ALIASES = {
+  date: ['date', 'test_date', 'sample_date', 'collected'],
+  test: ['test', 'test_name', 'name', 'parameter', 'vital', 'measure'],
+  value: ['value', 'result', 'reading'],
+  unit: ['unit', 'units'],
+  lo: ['ref_low', 'low', 'min', 'reference_low', 'range_low', 'lower'],
+  hi: ['ref_high', 'high', 'max', 'reference_high', 'range_high', 'upper'],
+  category: ['category', 'group', 'panel', 'type'],
+  notes: ['notes', 'note', 'comment', 'comments', 'remarks']
+};
+
+function parseDate(s) {
+  s = s.trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
+  if (m) {
+    const [a, b] = CONFIG.slashDateOrder === 'MDY' ? [m[2], m[1]] : [m[1], m[2]];
+    return new Date(+m[3], +b - 1, +a);
+  }
+  const t = Date.parse(s);
+  return isNaN(t) ? null : new Date(t);
+}
+function parseNum(s) {
+  const m = String(s).replace(/,/g, '').trim().match(/^[<>≤≥]?\s*(-?\d+(?:\.\d+)?)$/);
+  return m ? parseFloat(m[1]) : null;
+}
+
+function loadText(text, sourceLabel) {
+  const grid = parseCSV(text);
+  if (grid.length < 2) return showMsg('The CSV looks empty. It needs a header row and at least one reading.');
+  const head = grid[0].map(h => h.trim().toLowerCase().replace(/[\s-]+/g, '_'));
+  const col = {};
+  for (const [k, names] of Object.entries(ALIASES)) col[k] = head.findIndex(h => names.includes(h));
+  const missing = ['date', 'test', 'value'].filter(k => col[k] < 0);
+  if (missing.length) return showMsg(`The CSV is missing these columns: <b>${missing.join(', ')}</b>. Found: <code>${esc(grid[0].join(', '))}</code>`);
+
+  const get = (r, k) => (col[k] >= 0 ? (r[col[k]] ?? '').trim() : '');
+  let skipped = 0;
+  ALL = []; ORDER = [];
+  grid.slice(1).forEach(r => {
+    const date = parseDate(get(r, 'date'));
+    const test = get(r, 'test');
+    if (!date || !test) { skipped++; return; }
+    const raw = get(r, 'value');
+    const loRaw = get(r, 'lo'), hiRaw = get(r, 'hi');
+    const row = {
+      date, test, raw, num: parseNum(raw),
+      unit: get(r, 'unit'),
+      loRaw, hiRaw, lo: loRaw === '' ? null : parseNum(loRaw), hi: hiRaw === '' ? null : parseNum(hiRaw),
+      category: get(r, 'category') || 'Other',
+      notes: get(r, 'notes')
+    };
+    row.status = row.num == null ? 'na'
+      : (row.lo == null && row.hi == null) ? 'none'
+      : (row.lo != null && row.num < row.lo) ? 'low'
+      : (row.hi != null && row.num > row.hi) ? 'high' : 'normal';
+    ALL.push(row);
+    if (!ORDER.includes(test)) ORDER.push(test);
+  });
+  if (!ALL.length) return showMsg('No readable rows found. Check that dates look like <code>2026-03-15</code>.');
+
+  hideMsg();
+  if (skipped) showMsg(`${skipped} row(s) were skipped because the date or test name was missing or unreadable.`, true);
+  const latest = ALL.reduce((a, r) => (r.date > a ? r.date : a), ALL[0].date);
+  $('#subtitle').textContent = `${sourceLabel} · last result ${fmtDate(latest)}`;
+  if (state.selected && !ORDER.includes(state.selected)) state.selected = null;
+  if (state.category !== 'All' && !ALL.some(r => r.category === state.category)) state.category = 'All';
+  ['#filters', '#tableCard'].forEach(s => $(s).hidden = false);
+  renderAll();
+}
+
+/* ---------- filtering ---------- */
+function inScope(r) {
+  if (state.category !== 'All' && r.category !== state.category) return false;
+  if (state.range !== 'all') {
+    const cut = new Date(); cut.setMonth(cut.getMonth() - +state.range);
+    if (r.date < cut) return false;
+  }
+  if (state.search) {
+    const q = state.search.toLowerCase();
+    if (!(r.test + ' ' + r.category + ' ' + r.notes).toLowerCase().includes(q)) return false;
+  }
+  return true;
+}
+function groups() {
+  const g = new Map();
+  ORDER.forEach(t => g.set(t, []));
+  ALL.filter(inScope).forEach(r => g.get(r.test).push(r));
+  for (const [t, rows] of g) { if (!rows.length) g.delete(t); else rows.sort((a, b) => a.date - b.date); }
+  if (state.outOnly) for (const [t, rows] of g) { const st = rows[rows.length - 1].status; if (st !== 'high' && st !== 'low') g.delete(t); }
+  return g;
+}
+
+/* ---------- render ---------- */
+function renderAll() {
+  document.title = CONFIG.title; $('#title').textContent = CONFIG.title;
+  renderChips();
+  const g = groups();
+  if (state.selected && !g.has(state.selected)) state.selected = null;
+  if (!state.selected && g.size) state.selected = g.keys().next().value;
+  renderSummary(g);
+  renderTiles(g);
+  renderDetail(g);
+  renderTable();
+}
+
+function renderChips() {
+  const cats = ['All', ...new Set(ALL.map(r => r.category))];
+  $('#chips').innerHTML = cats.map(c => `<button type="button" class="chip" aria-pressed="${c === state.category}" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+}
+
+function renderSummary(g) {
+  let out = 0, readings = 0;
+  for (const rows of g.values()) { readings += rows.length; const st = rows[rows.length - 1].status; if (st === 'high' || st === 'low') out++; }
+  $('#summary').innerHTML = g.size
+    ? `<span><b>${g.size}</b> tests</span><span><b>${readings}</b> readings</span><span><b>${out}</b> out of range on latest result</span>`
+    : '';
+}
+
+function renderTiles(g) {
+  if (!g.size) { $('#tiles').innerHTML = '<p class="empty">No tests match these filters.</p>'; return; }
+  let html = '';
+  for (const [test, rows] of g) {
+    const last = rows[rows.length - 1];
+    const prev = [...rows].reverse().find(r => r !== last && r.num != null);
+    let delta = '';
+    if (last.num != null && prev) {
+      const dp = Math.max(decimals(last.raw), decimals(prev.raw));
+      const d = last.num - prev.num;
+      delta = `<div class="delta">${d > 0 ? '+' : d < 0 ? '−' : '±'}${fmtNum(Math.abs(d), dp)} since ${fmtDate(prev.date)}</div>`;
+    }
+    const ref = refText(last);
+    html += `<button type="button" class="tile" data-test="${esc(test)}" aria-pressed="${test === state.selected}">
+      <div class="tile-top"><span class="tile-name">${esc(test)}</span>${badge(last.status)}</div>
+      <div class="tile-cat">${esc(last.category)}</div>
+      <div class="tile-val">${esc(last.raw)}<span class="unit">${esc(last.unit)}</span></div>
+      <div class="tile-meta">${fmtDate(last.date)}${ref ? ' · <span class="nw">Ref ' + esc(ref) + '</span>' : ''}</div>
+      ${delta}
+      ${sparkline(rows)}
+    </button>`;
+  }
+  $('#tiles').innerHTML = html;
+}
+
+function sparkline(rows) {
+  const pts = rows.filter(r => r.num != null);
+  if (pts.length < 2) return '<svg class="spark" aria-hidden="true"></svg>';
+  const W = 240, H = 40, p = 5;
+  const last = pts[pts.length - 1];
+  const vals = pts.map(r => r.num);
+  let y0 = Math.min(...vals), y1 = Math.max(...vals);
+  if (y0 === y1) { y0 -= 1; y1 += 1; }
+  const x0 = +pts[0].date, x1 = +last.date;
+  const X = d => p + (+d - x0) / (x1 - x0 || 1) * (W - 2 * p);
+  const Y = v => H - p - (v - y0) / (y1 - y0) * (H - 2 * p);
+  let band = '';
+  if (last.lo != null || last.hi != null) {
+    const top = last.hi != null ? Math.max(0, Math.min(H, Y(last.hi))) : 0;
+    const bot = last.lo != null ? Math.max(0, Math.min(H, Y(last.lo))) : H;
+    if (bot > top) band = `<rect x="0" y="${top}" width="${W}" height="${bot - top}" fill="var(--band)"/>`;
+  }
+  const d = pts.map((r, i) => `${i ? 'L' : 'M'}${X(r.date).toFixed(1)},${Y(r.num).toFixed(1)}`).join('');
+  const lx = X(last.date), ly = Y(last.num);
+  const dotColor = (last.status === 'high' || last.status === 'low') ? 'var(--critical)' : 'var(--series)';
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${band}
+    <path d="${d}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <path d="M${lx},${ly}h0.01" stroke="var(--surface)" stroke-width="11" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+    <path d="M${lx},${ly}h0.01" stroke="${dotColor}" stroke-width="7" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+  </svg>`;
+}
+
+function niceTicks(min, max, count) {
+  const span = max - min || Math.abs(max) || 1;
+  const raw = span / count, mag = 10 ** Math.floor(Math.log10(raw)), n = raw / mag;
+  const step = (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * mag;
+  const lo = Math.floor(min / step) * step, hi = Math.ceil(max / step) * step;
+  const dp = Math.max(0, -Math.floor(Math.log10(step)));
+  const ticks = [];
+  for (let v = lo; v <= hi + step / 2; v += step) ticks.push(+v.toFixed(dp));
+  return { lo, hi, ticks, dp };
+}
+
+function timeTicks(x0, x1, maxTicks) {
+  const span = x1 - x0;
+  if (span < 75 * DAY) {
+    const n = Math.max(2, Math.min(maxTicks, 5));
+    return Array.from({ length: n }, (_, i) => { const d = new Date(x0 + i * span / (n - 1)); return { t: +d, label: `${d.getDate()} ${MONTHS[d.getMonth()]}` }; });
+  }
+  const months = span / (30.4 * DAY);
+  const step = [1, 2, 3, 6, 12, 24].find(s => months / s <= maxTicks) || 48;
+  const s = new Date(x0); let d = new Date(s.getFullYear(), s.getMonth() + 1, 1);
+  if (step >= 12) d = new Date(s.getFullYear() + 1, 0, 1);
+  else while (d.getMonth() % step) d.setMonth(d.getMonth() + 1);
+  const out = [];
+  for (; +d <= x1; d = new Date(d.getFullYear(), d.getMonth() + step, 1)) {
+    out.push({ t: +d, label: step >= 12 ? String(d.getFullYear()) : (d.getMonth() === 0 || !out.length ? `${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}` : MONTHS[d.getMonth()]) });
+  }
+  return out;
+}
+
+let chartCtx = null;
+function renderDetail(g) {
+  const card = $('#detail');
+  const rows = state.selected ? (g.get(state.selected) || []) : [];
+  if (!rows.length) { card.hidden = true; chartCtx = null; return; }
+  card.hidden = false;
+  const last = rows[rows.length - 1];
+  const ref = refText(last);
+  $('#dTitle').textContent = state.selected;
+  $('#dMeta').textContent = [last.category, last.unit, ref && `Reference ${ref}${last.unit ? ' ' + last.unit : ''}`, `${rows.length} reading${rows.length > 1 ? 's' : ''}`].filter(Boolean).join(' · ');
+
+  const box = $('#chart'), tip = $('#tip');
+  box.querySelector('svg')?.remove();
+  box.querySelector('.empty')?.remove();
+  tip.style.display = 'none';
+  const pts = rows.filter(r => r.num != null);
+  if (!pts.length) {
+    box.insertAdjacentHTML('beforeend', '<p class="empty">These results aren’t numbers, so there’s nothing to chart — see the table below.</p>');
+    chartCtx = null; return;
+  }
+
+  const W = Math.max(280, box.clientWidth), H = W < 520 ? 240 : 300;
+  const m = { t: 16, r: W < 520 ? 44 : 64, b: 30, l: 44 };
+  let x0 = +pts[0].date, x1 = +last.date;
+  if (pts.length === 1 || x0 === x1) { x0 -= 30 * DAY; x1 += 30 * DAY; }
+  const xp = (x1 - x0) * 0.03; x0 -= xp; x1 += xp;
+
+  const vals = pts.map(r => r.num);
+  let dMin = Math.min(...vals), dMax = Math.max(...vals);
+  const dSpan = (dMax - dMin) || Math.abs(dMax) * 0.2 || 1;
+  if (last.lo != null && last.lo >= dMin - dSpan) dMin = Math.min(dMin, last.lo);
+  if (last.hi != null && last.hi <= dMax + dSpan) dMax = Math.max(dMax, last.hi);
+  const pad = ((dMax - dMin) || Math.abs(dMax) * 0.1 || 1) * 0.12;
+  const yt = niceTicks(dMin - pad, dMax + pad, H < 280 ? 4 : 5);
+
+  const X = t => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = v => m.t + (yt.hi - v) / (yt.hi - yt.lo) * (H - m.t - m.b);
+  const plotTop = m.t, plotBot = H - m.b;
+
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(state.selected)} over time">`;
+  // reference band
+  if (last.lo != null || last.hi != null) {
+    const top = last.hi != null ? Math.max(plotTop, Math.min(plotBot, Y(last.hi))) : plotTop;
+    const bot = last.lo != null ? Math.max(plotTop, Math.min(plotBot, Y(last.lo))) : plotBot;
+    if (bot > top) s += `<rect x="${m.l}" y="${top}" width="${W - m.l - m.r}" height="${bot - top}" fill="var(--band)"/>`;
+  }
+  // grid + y axis labels
+  yt.ticks.forEach(v => {
+    const y = Y(v);
+    s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--grid)" stroke-width="1"/>`;
+    s += `<text x="${m.l - 8}" y="${y + 4}" text-anchor="end">${fmtNum(v, yt.dp)}</text>`;
+  });
+  // baseline + x ticks
+  s += `<line x1="${m.l}" x2="${W - m.r}" y1="${plotBot}" y2="${plotBot}" stroke="var(--axis)" stroke-width="1"/>`;
+  timeTicks(x0, x1, Math.max(2, Math.floor((W - m.l - m.r) / 80))).forEach(tk => {
+    const x = X(tk.t);
+    s += `<line x1="${x}" x2="${x}" y1="${plotBot}" y2="${plotBot + 4}" stroke="var(--axis)"/>`;
+    s += `<text x="${x}" y="${plotBot + 18}" text-anchor="middle">${tk.label}</text>`;
+  });
+  // line
+  if (pts.length > 1) s += `<path d="${pts.map((r, i) => `${i ? 'L' : 'M'}${X(+r.date).toFixed(1)},${Y(r.num).toFixed(1)}`).join('')}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  // crosshair (hidden until hover)
+  s += `<line id="xh" x1="0" x2="0" y1="${plotTop}" y2="${plotBot}" stroke="var(--axis)" stroke-width="1" visibility="hidden"/>`;
+  // points
+  pts.forEach((r, i) => {
+    const out = r.status === 'high' || r.status === 'low';
+    s += `<circle class="pt" data-i="${i}" cx="${X(+r.date)}" cy="${Y(r.num)}" r="4.5" fill="${out ? 'var(--critical)' : 'var(--series)'}" stroke="var(--surface)" stroke-width="2"/>`;
+  });
+  s += `<circle id="hl" r="7" fill="none" stroke="var(--text)" stroke-width="1.5" visibility="hidden"/>`;
+  // direct label on latest value
+  s += `<text class="endlabel" x="${X(+last.date) + 10}" y="${Y(pts[pts.length - 1].num) + 4}">${esc(pts[pts.length - 1].raw)}</text>`;
+  s += `<rect id="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+  box.insertAdjacentHTML('afterbegin', s);
+  chartCtx = { pts, X, Y, W, H, m };
+  const hit = box.querySelector('#hit');
+  hit.addEventListener('pointermove', e => {
+    const rect = box.getBoundingClientRect();
+    const px = e.clientX - rect.left;
+    let best = 0, bd = Infinity;
+    pts.forEach((r, i) => { const d = Math.abs(X(+r.date) - px); if (d < bd) { bd = d; best = i; } });
+    showTip(best);
+  });
+  hit.addEventListener('pointerleave', hideTip);
+  if (state.hover != null && state.hover < pts.length) showTip(state.hover);
+}
+
+function showTip(i) {
+  if (!chartCtx) return;
+  state.hover = i;
+  const { pts, X, Y, W } = chartCtx, r = pts[i];
+  const box = $('#chart'), tip = $('#tip');
+  const x = X(+r.date), y = Y(r.num);
+  const xh = box.querySelector('#xh'), hl = box.querySelector('#hl');
+  xh.setAttribute('x1', x); xh.setAttribute('x2', x); xh.setAttribute('visibility', 'visible');
+  hl.setAttribute('cx', x); hl.setAttribute('cy', y); hl.setAttribute('visibility', 'visible');
+  const ref = refText(r);
+  tip.innerHTML = `<div class="t-date">${fmtDate(r.date)}</div>
+    <div class="t-val">${esc(r.raw)} ${esc(r.unit)}</div>
+    ${badge(r.status)}${ref ? ` <span class="t-date">Ref ${esc(ref)}</span>` : ''}
+    ${r.notes ? `<div class="t-note">${esc(r.notes)}</div>` : ''}`;
+  tip.style.display = 'block';
+  const tw = tip.offsetWidth, th = tip.offsetHeight;
+  let left = x + 14; if (left + tw > W) left = x - tw - 14;
+  let top = y - th - 12; if (top < 0) top = y + 14;
+  tip.style.left = Math.max(0, left) + 'px'; tip.style.top = top + 'px';
+}
+function hideTip() {
+  state.hover = null;
+  const box = $('#chart');
+  $('#tip').style.display = 'none';
+  box.querySelector('#xh')?.setAttribute('visibility', 'hidden');
+  box.querySelector('#hl')?.setAttribute('visibility', 'hidden');
+}
+
+const COLS = [
+  { key: 'date', label: 'Date' }, { key: 'test', label: 'Test' }, { key: 'num', label: 'Result', num: true },
+  { key: 'unit', label: 'Unit' }, { key: 'ref', label: 'Reference' }, { key: 'status', label: 'Status' }, { key: 'notes', label: 'Notes' }
+];
+function renderTable() {
+  $('#thead').innerHTML = COLS.map(c => {
+    const arrow = state.sortKey === c.key ? (state.sortDir > 0 ? ' ↑' : ' ↓') : '';
+    const sort = state.sortKey === c.key ? (state.sortDir > 0 ? 'ascending' : 'descending') : 'none';
+    return `<th class="${c.num ? 'num' : ''}" aria-sort="${sort}"><button type="button" data-sort="${c.key}">${c.label}${arrow}</button></th>`;
+  }).join('');
+  $('#tblOne').textContent = state.selected || 'Selected test';
+  $('#tblOne').setAttribute('aria-pressed', !state.tableAll);
+  $('#tblAll').setAttribute('aria-pressed', state.tableAll);
+  let rows = ALL.filter(inScope);
+  if (!state.tableAll && state.selected) rows = rows.filter(r => r.test === state.selected);
+  if (state.outOnly) rows = rows.filter(r => r.status === 'high' || r.status === 'low');
+  const k = state.sortKey, dir = state.sortDir;
+  const val = r => k === 'ref' ? refText(r) : k === 'num' ? (r.num ?? -Infinity) : r[k];
+  rows.sort((a, b) => { const A = val(a), B = val(b); const c = A < B ? -1 : A > B ? 1 : 0; return c * dir || (b.date - a.date); });
+  $('#tableCount').textContent = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+  $('#tbody').innerHTML = rows.length ? rows.map(r => `<tr class="${r.status === 'high' || r.status === 'low' ? 'out' : ''}">
+      <td>${fmtDate(r.date)}</td><td>${esc(r.test)}</td><td class="num">${esc(r.raw)}</td><td>${esc(r.unit)}</td>
+      <td>${esc(refText(r))}</td><td>${badge(r.status)}</td><td class="notes">${esc(r.notes)}</td></tr>`).join('')
+    : `<tr><td colspan="${COLS.length}" class="empty">No readings match these filters.</td></tr>`;
+}
+
+/* ---------- messages ---------- */
+function showMsg(html, keep) { const m = $('#msg'); m.innerHTML = html; m.hidden = false; if (!keep) $('#subtitle').textContent = ''; }
+function hideMsg() { $('#msg').hidden = true; }
+
+/* ---------- events ---------- */
+$('#chips').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if (!b) return; state.category = b.dataset.cat; renderAll(); });
+$('#range').addEventListener('change', e => { state.range = e.target.value; renderAll(); });
+$('#outOnly').addEventListener('change', e => { state.outOnly = e.target.checked; renderAll(); });
+$('#search').addEventListener('input', e => { state.search = e.target.value.trim(); renderAll(); });
+$('#tiles').addEventListener('click', e => {
+  const t = e.target.closest('[data-test]'); if (!t) return;
+  state.selected = t.dataset.test; state.hover = null; renderAll();
+  $('#detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+$('#thead').addEventListener('click', e => {
+  const b = e.target.closest('[data-sort]'); if (!b) return;
+  if (state.sortKey === b.dataset.sort) state.sortDir *= -1; else { state.sortKey = b.dataset.sort; state.sortDir = b.dataset.sort === 'date' ? -1 : 1; }
+  renderTable();
+});
+$('#chart').addEventListener('keydown', e => {
+  if (!chartCtx || !['ArrowLeft', 'ArrowRight', 'Escape'].includes(e.key)) return;
+  e.preventDefault();
+  if (e.key === 'Escape') return hideTip();
+  const n = chartCtx.pts.length;
+  const i = state.hover == null ? n - 1 : Math.max(0, Math.min(n - 1, state.hover + (e.key === 'ArrowRight' ? 1 : -1)));
+  showTip(i);
+});
+$('#chart').addEventListener('blur', hideTip);
+$('#tblOne').addEventListener('click', () => { state.tableAll = false; renderTable(); });
+$('#tblAll').addEventListener('click', () => { state.tableAll = true; renderTable(); });
+
+let rz; new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => ALL.length && renderDetail(groups()), 120); }).observe($('#chart'));
+
+// theme toggle (remembered in this browser only)
+function applyTheme(t) { if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+try { applyTheme(localStorage.getItem('vitals-theme')); } catch (e) {}
+$('#themeBtn').addEventListener('click', () => {
+  const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  const next = dark ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem('vitals-theme', next); } catch (e) {}
+});
+
+// open a local CSV (never uploaded anywhere)
+function readFile(file) {
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = () => loadText(String(fr.result), file.name);
+  fr.readAsText(file);
+}
+$('#openBtn').addEventListener('click', () => $('#fileInput').click());
+$('#fileInput').addEventListener('change', e => readFile(e.target.files[0]));
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...e.dataTransfer.types].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); readFile(e.dataTransfer.files[0]); });
+
+// load the CSV that sits next to this page
+fetch(CONFIG.csvUrl, { cache: 'no-cache' })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+  .then(t => loadText(t, CONFIG.csvUrl))
+  .catch(() => showMsg(location.protocol === 'file:'
+    ? `Browsers block pages opened straight from your disk from reading <code>${esc(CONFIG.csvUrl)}</code>. Click <b>Open CSV…</b> (or drop the file here) to view it locally — once it's on GitHub Pages it will load automatically.`
+    : `Couldn't load <code>${esc(CONFIG.csvUrl)}</code>. Make sure it's in the same folder as this page, or click <b>Open CSV…</b> to view a file from your device.`));
+</script>
+</body>
+</html>
